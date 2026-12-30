@@ -1,0 +1,68 @@
+<!doctype html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Buku RPH</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#123f31">
+<style>
+:root{color-scheme:light;--meja:#dfe5e2;--kertas:#fff;--dakwat:#14211c;--pudar:#5d6d66;--garis:#c9d6d0;--kulit:#123f31;--emas:#b98a1d;--merah:#b3362b;--biru:#22558f}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--meja:#0c1311;--kertas:#17211d;--dakwat:#e6eeea;--pudar:#93a59d;--garis:#2c3d36;--merah:#ff8a7d;--biru:#8cbcf5}}
+*{box-sizing:border-box;margin:0}body{font:15px/1.45 "IBM Plex Sans",system-ui,sans-serif;background:var(--meja);color:var(--dakwat);padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{background:var(--kulit);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 0;border-bottom:3px solid var(--emas)}h1{font-size:19px}header small{opacity:.8}
+main,header>div{max-width:560px;margin:auto}main{padding:12px}
+button,input,textarea{font:inherit;color:inherit;border:1px solid var(--garis);background:var(--kertas);border-radius:6px;padding:10px;min-height:44px}
+input,textarea{width:100%}button{cursor:pointer;box-shadow:0 2px 0 var(--garis)}button:active{transform:translateY(2px);box-shadow:none}.utama{background:var(--kulit);color:#fff;border-color:var(--kulit)}
+.minggu{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.hari{display:flex;gap:3px;margin-top:12px}.hari button{flex:1;border:0;border-radius:8px 8px 0 0;box-shadow:none;background:#ffffff1f;color:#fff}.hari [aria-pressed=true]{background:var(--meja);color:var(--dakwat);font-weight:600}
+.helai{background:var(--kertas);border:1px solid var(--garis);border-radius:4px 10px 10px 4px;box-shadow:0 1px 0 var(--garis),0 4px 0 -1px var(--kertas),0 5px 0 -1px var(--garis);overflow:hidden}
+.waktu{display:grid;grid-template-columns:72px 1fr auto;gap:10px;align-items:center;width:100%;text-align:start;border:0;border-bottom:1px solid var(--garis);border-radius:0;box-shadow:none;padding:12px 10px}
+.waktu time{color:var(--pudar);font-variant-numeric:tabular-nums;border-inline-end:2px solid var(--merah);align-self:stretch}.waktu b{display:block}.waktu span{color:var(--pudar)}
+.cop{font-style:normal;font-size:12px;font-weight:700;border:2px solid;border-radius:4px;padding:2px 6px;rotate:-5deg;color:var(--pudar)}.Dihantar{color:var(--biru)}.Disemak{color:var(--kulit)}.Perlu{color:var(--merah)}
+@media(prefers-color-scheme:dark){.Disemak{color:#6fd3a8}}
+.kosong{padding:28px 16px;text-align:center;color:var(--pudar)}
+nav{position:fixed;inset:auto 0 0;display:flex;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--kertas);border-top:1px solid var(--garis)}nav button{flex:1}nav [aria-current=true]{border-color:var(--emas);border-bottom-width:3px}
+dialog{width:min(560px,100%);max-width:100%;max-height:92dvh;margin:auto auto 0;border:0;border-radius:16px 16px 0 0;background:var(--kertas);color:var(--dakwat);padding:16px}dialog::backdrop{background:#0008}
+label{display:block;margin:10px 0 2px;color:var(--pudar)}.baris{display:flex;gap:8px;margin-top:14px}.baris button{flex:1}
+.kira{display:grid;grid-template-columns:1fr 1fr;gap:8px}.kira div{padding:14px}.kira b{display:block;font-size:30px}
+#msg{position:fixed;inset:auto 12px calc(80px + env(safe-area-inset-bottom));background:var(--dakwat);color:var(--kertas);padding:10px 14px;border-radius:8px}#msg:empty{display:none}
+</style></head><body>
+<header><div><h1 id="tajuk">Buku RPH</h1><small id="sub"></small><div class="hari" id="hari"></div></div></header>
+<main id="m"></main><p id="msg" role="status"></p><nav id="nav"></nav><dialog id="dlg"></dialog>
+<script>
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),
+ simp=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem('rph.'+k));localStorage.setItem('rph.'+k,JSON.stringify(v))}catch{return null}};
+const hariIni=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10),
+ geser=(s,n)=>new Date(Date.parse(s)+n*864e5).toISOString().slice(0,10),NH=['Ahd','Isn','Sel','Rab','Kha','Jum','Sab'],nh=d=>NH[new Date(d).getUTCDay()],
+ jam=t=>{const p=String(t||'').split(':').map(Number);if(p.length<2||isNaN(p[0]))return t||'';const H=p[0]%12||12;return H+':'+String(p[1]||0).padStart(2,'0')+(p[0]<12?' AM':' PM')};
+let c=simp('cfg')||{},D=simp('data'),tarikh=hariIni(),tab=c.url?'minggu':'tetapan';
+const msg=t=>{$('msg').textContent=t;clearTimeout(msg.t);if(t)msg.t=setTimeout(()=>$('msg').textContent='',4000)};
+async function api(a,x={}){msg('Memuatkan…');try{
+ const r=await(await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({a,t:c.token,tarikh,...x})})).json();
+ if(!r.ok)throw Error(r.ralat);D=r;simp('data',D);msg('');lukis();return true}
+ catch(e){msg(e.message.includes('fetch')?'Tiada sambungan. Semak internet dan URL.':e.message);return false}}
+function lukis(){
+ $('tajuk').textContent=D?.program||'Buku RPH';$('sub').textContent=D?`${D.guru} ${D.peranan==='semak'?'(penyemak)':''}`:'';
+ $('nav').innerHTML=[['minggu','Minggu'],['ringkas','Ringkasan'],['tetapan','Tetapan']].map(([k,n])=>`<button data-tab="${k}" aria-current="${tab===k}">${n}</button>`).join('');
+ const hs=D?D.cuti.filter(h=>!['Sab','Ahd'].includes(nh(h.tarikh))||D.rph.some(r=>r.tarikh===h.tarikh)):[];
+ $('hari').innerHTML=tab==='minggu'?hs.map(h=>`<button data-d="${h.tarikh}" aria-pressed="${h.tarikh===tarikh}">${nh(h.tarikh)}<br>${+h.tarikh.slice(8)}</button>`).join(''):'';
+ let h='';
+ if(tab==='tetapan')h=`<div class="helai" style="padding:14px"><label for="u">Pautan web app (berakhir /exec)</label><input id="u" type="url" value="${esc(c.url)}"><label for="k">Token</label><input id="k" type="password" value="${esc(c.token)}"><div class="baris"><button class="utama" data-x="sambung">Sambung</button></div></div>`;
+ else if(!D)h='<p class="kosong">Belum ada data. Buka Tetapan untuk menyambung.</p>';
+ else if(tab==='ringkas')h='<div class="kira">'+['Draf','Dihantar','Disemak','Perlu baiki'].map(s=>`<div class="helai"><b class="${s.split(' ')[0]}">${D.rph.filter(r=>r.status===s).length}</b>${s}</div>`).join('')+'</div>';
+ else{const L=D.rph.filter(r=>r.tarikh===tarikh).sort((a,b)=>a.mula.localeCompare(b.mula)),cuti=D.cuti.find(x=>x.tarikh===tarikh)?.sebab;
+  h=`<div class="minggu"><button data-w="-7" aria-label="Minggu sebelum">‹</button><strong>Minggu ${D.isnin.split('-').reverse().join('/')}</strong><button data-w="7" aria-label="Minggu depan">›</button></div><div class="helai">`+
+  (L.map(r=>`<button class="waktu" data-id="${esc(r.id)}"><time>${jam(r.mula)}</time><div><b>${esc(r.subjek)}, ${esc(r.kelas)}</b><span dir="auto">${esc(r.tajuk_kecil||r.tajuk)}</span></div><i class="cop ${r.status.split(' ')[0]}">${esc(r.status)}</i></button>`).join('')||`<p class="kosong">${esc(cuti||'Tiada RPH untuk hari ini.')}</p>`)+'</div>'+
+  (D.peranan==='guru'?'<div class="baris"><button class="utama" data-x="jana">Jana RPH minggu ini</button></div>':'')}
+ $('m').innerHTML=h}
+function buka(id){const r=D.rph.find(r=>r.id===id),g=D.peranan==='guru',kunci=!g||r.status==='Disemak',draf=simp(id)||{};
+ const f=[['tajuk','Tajuk'],['tajuk_kecil','Tajuk kecil'],['objektif','Objektif'],['aktiviti','Aktiviti'],['refleksi','Refleksi']];
+ $('dlg').innerHTML=`<strong>${esc(r.subjek)}, ${esc(r.kelas)}</strong><br>${esc(r.hari)} ${esc(r.tarikh)}, ${jam(r.mula)}–${jam(r.tamat)}`+
+ f.map(([k,n])=>`<label for="f_${k}">${n}</label><textarea id="f_${k}" data-f="${k}" dir="auto" rows="${k.startsWith('tajuk')?1:3}" ${kunci?'readonly':''}>${esc(draf[k]??r[k])}</textarea>`).join('')+
+ (g?(r.catatan_semak?`<p class="Perlu">Catatan penyemak: ${esc(r.catatan_semak)}</p>`:''):`<label for="nota">Catatan penyemak</label><textarea id="nota">${esc(r.catatan_semak)}</textarea>`)+
+ `<div class="baris"><button data-x="tutup">Tutup</button>${g?(kunci?'':'<button data-s="Draf">Simpan draf</button><button class="utama" data-s="Dihantar">Hantar</button>'):'<button data-v="Perlu baiki">Minta baiki</button><button class="utama" data-v="Disemak">Sahkan</button>'}</div>`;
+ $('dlg').dataset.id=id;$('dlg').showModal()}
+document.addEventListener('input',e=>{const k=e.target.dataset.f;if(k){const id=$('dlg').dataset.id;simp(id,{...simp(id),[k]:e.target.value})}});
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,id=$('dlg').dataset.id;
+ if(d.tab){tab=d.tab;lukis()}else if(d.d){tarikh=d.d;lukis()}else if(d.w){tarikh=geser(D.isnin,+d.w);api('boot')}else if(d.id)buka(d.id);
+ else if(d.x==='tutup')$('dlg').close();else if(d.x==='jana')api('jana');
+ else if(d.x==='sambung'){c={url:$('u').value.trim(),token:$('k').value.trim()};simp('cfg',c);tab='minggu';if(!await api('boot')){tab='tetapan';lukis()}}
+ else if(d.s){const data={status:d.s};document.querySelectorAll('[data-f]').forEach(t=>data[t.dataset.f]=t.value);if(await api('simpan',{id,data})){try{localStorage.removeItem('rph.'+id)}catch{}$('dlg').close()}}
+ else if(d.v){if(await api('semak',{id,status:d.v,catatan:$('nota').value}))$('dlg').close()}});
+lukis();if(c.url)api('boot');if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
